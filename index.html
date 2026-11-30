@@ -149,6 +149,25 @@ button{font:inherit;color:inherit}
 .fl li small{display:block;font-weight:400;color:var(--muted)}
 .fl li .mono{white-space:nowrap}
 
+/* flights (plain) */
+.plain p{margin:0 0 6px} .plain ul{margin:0;padding-left:18px;color:var(--muted);font-size:14px;display:flex;flex-direction:column;gap:4px}
+.plain b{color:var(--ink)}
+.flt{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.flt-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:12px 16px;background:var(--tint);font-size:15px}
+.flt-head span{color:var(--muted)}
+.flt-opt{padding:14px 16px;border-top:1px solid var(--line)}
+.flt-tag{display:inline-block;font-size:12px;font-weight:700;color:var(--vermilion);border:1px solid currentColor;border-radius:99px;padding:0 9px;margin-bottom:6px}
+.flt-main{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.flt-air{font-size:17px;font-weight:700}
+.flt-air small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.flt-price small{font-size:12px;font-weight:400;color:var(--muted);margin-left:6px}
+.flt-price{font-size:20px;white-space:nowrap}
+.flt-times{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-size:14px}
+.flt-note{margin:8px 0 0;font-size:13.5px;color:var(--muted)}
+.flt-more{border-top:1px solid var(--line);padding:10px 16px;font-size:13.5px;color:var(--muted)}
+.flt-more summary{cursor:pointer}
+.flt-more ul{list-style:none;margin:8px 0 0;padding:0}
+.flt-more li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px dashed var(--line)}
 /* checklist */
 .chk{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
 .chk:first-child{border-top:0}
@@ -196,17 +215,17 @@ const RATE = 23.94; // 1 人民币 = 23.94 日元（Google，2026-11-30）
 const DAYS = [
  {id:1, tab:'D1 湘南', date:'1/29', wd:'周五', color:'--shonan',
   title:'落地羽田 → 镰仓海边 → 七里滨日落 → 江之岛灯光',
-  route:'<b>经济：</b>乐桃 01:10 浦东起飞，<b>04:40</b> 到羽田，整天都在湘南。<b>舒适：</b>东航 09:00 虹桥起飞，<b>12:30</b> 到羽田，下午才到镰仓，长谷寺和大佛可以砍掉。羽田 → 藤泽 京急+JR ¥840 [ok]，约 55 分钟。',
+  route:'<b>省钱版：</b>乐桃 01:10 浦东起飞，<b>04:40</b> 到羽田，整天都在湘南。<b>舒服版：</b>东航 09:00 虹桥起飞，<b>12:30</b> 到羽田，下午才到镰仓，长谷寺和大佛可以砍掉。羽田 → 藤泽 京急+JR ¥840 [ok]，约 55 分钟。',
   stops:[
    {k:'move',p:'must',time:'04:40 / 12:30',name:'东京羽田机场 到达',lat:35.5494,lng:139.7798,q:'Haneda Airport',
     desc:'入境后乘京急到横滨换 JR 东海道线到藤泽。',price:['羽田→藤泽 ¥840 [ok]'],
-    more:['iPhone 钱包里开 Suica，机场就能充值。','经济档凌晨到达，可以先在机场吃早饭、等电车首班。']},
+    more:['iPhone 钱包里开 Suica，机场就能充值。','省钱版凌晨到达，可以先在机场吃早饭、等电车首班。']},
    {k:'hotel',p:'must',time:'寄存行李',name:'藤泽站周边酒店',lat:35.3388,lng:139.4875,q:'Fujisawa Station',
     desc:'选北口步行 5 分钟内，第二天 07:45 从北口 6 号站台坐直达巴士去河口湖。',
-    price:['经济：湘南藤泽阿尔蒙特 ¥300/间 [ok]','舒适：Super Hotel 藤泽站南口 ¥565/间 [ok]'],
+    price:['省钱版：湘南藤泽阿尔蒙特 ¥300/间 [ok]','舒服版：Super Hotel 藤泽站南口 ¥565/间 [ok]'],
     more:['价格来自 Booking.com，1/29 入住、2 位成人 1 间。','东横 INN 藤泽站北口 ¥387/间 [ok] 离巴士站最近，也可以考虑。']},
    {k:'spot',p:'cut',time:'09:30–12:00',name:'长谷寺 · 镰仓大佛（高德院）',lat:35.3150,lng:139.5340,q:'Hasedera Kamakura',
-    desc:'经济档时间充裕就去；舒适档下午才到，赶不上就砍。',price:['长谷寺 ¥400 [ok]','大佛 ¥300 [ok]'],
+    desc:'省钱版时间充裕就去；舒服版下午才到，赶不上就砍。',price:['长谷寺 ¥400 [ok]','大佛 ¥300 [ok]'],
     more:['长谷寺 8:00 开始接待，16:30 停止入场。','两处步行约 10 分钟，江之电长谷站下车。']},
    {k:'food',p:'alt',time:'12:00',name:'午餐：吻仔鱼盖饭（しらす丼）',lat:35.3190,lng:139.5500,q:'Komachi dori Kamakura',
     desc:'镰仓站小町通一带最多。',price:['约 ¥1,500–2,000 [est]']},
@@ -238,7 +257,7 @@ const DAYS = [
     desc:'北岸正对富士山，最经典的湖景机位。周游巴士红线终点。',price:['免费']},
    {k:'hotel',p:'must',time:'16:00',name:'河口湖温泉旅馆（周六 + 花火，最先订）',lat:35.5150,lng:138.7660,q:'Kawaguchiko Onsen',
     desc:'1/30 是周六又放花火，比周五贵，好房间剩得不多。',
-    price:['经济：龟之井酒店 富士 含早晚餐 ¥1,690/间 [ok]','舒适：丸荣日式旅馆 含早晚餐 ¥2,719/间 [ok]'],
+    price:['省钱版：龟之井酒店 富士 含早晚餐 ¥1,690/间 [ok]','舒服版：丸荣日式旅馆 含早晚餐 ¥2,719/间 [ok]'],
     more:['备选：水之家酒店「富士山景/湖景双人间带阳台」¥2,214/间 [ok]，不含餐。','上周查周五时还有的湖南庄、河口湖湖畔日式旅馆，周六都没出现在搜索结果里。','订之前问一下房间能不能看到花火。']},
    {k:'spot',p:'must',time:'20:00–20:20',name:'河口湖冬花火（大池公园）',lat:35.5040,lng:138.7630,q:'Oike Park Kawaguchiko',
     desc:'2027 年 1/23–2/23 每个周六、周日放，1/30 在其中 [ok]。',price:['免费'],
@@ -259,11 +278,11 @@ const DAYS = [
     link:['京急巴士 羽田—河口湖线','https://www.keikyu-bus.co.jp/airport/h-kawaguhiko/']},
    {k:'move',p:'must',time:'18:40 / 18:50',name:'羽田 ✈ 新千岁',lat:42.7752,lng:141.6924,q:'New Chitose Airport',
     desc:'巴士到第 2 航站楼，AIRDO 和全日空都在第 2 航站楼，不用换楼。',
-    price:['经济：天马 18:40 ¥540 [ok]（第 1 航站楼）','舒适：AIRDO 18:50 ¥619 [ok]'],
+    price:['省钱版：天马 18:40 ¥540 [ok]（第 1 航站楼）','舒服版：AIRDO 18:50 ¥619 [ok]'],
     more:['Google Flights 1/31 单程价格。廉航托运另收费。','21:00 的 AIRDO 只要 ¥449 [ok]，但到札幌会接近半夜。']},
    {k:'hotel',p:'must',time:'≈21:30',name:'札幌站周边酒店（连住 2 晚）',lat:43.0687,lng:141.3508,q:'Sapporo Station',
     desc:'新千岁 JR 快速机场线 37 分钟到札幌站。',
-    price:['JR ¥1,230 [ok]','经济：KOKO HOTEL 札幌站前 2 晚 ¥1,281/间 [ok]','舒适：JR East Hotel Mets Premier 2 晚 ¥1,642/间 [ok]']},
+    price:['JR ¥1,230 [ok]','省钱版：KOKO HOTEL 札幌站前 2 晚 ¥1,281/间 [ok]','舒服版：JR East Hotel Mets Premier 2 晚 ¥1,642/间 [ok]']},
    {k:'food',p:'alt',time:'22:00',name:'夜宵：成吉思汗烤羊肉 / 味噌拉面',lat:43.0555,lng:141.3530,q:'Susukino Sapporo',
     desc:'薄野一带营业到很晚。',price:['约 ¥2,000–3,500 [est]']}
   ]},
@@ -305,7 +324,7 @@ const DAYS = [
 /* 预算：每人，人民币。src: ok / est / mix */
 const y = j => j / RATE;
 const BUDGET = {
- eco:{name:'经济', items:[
+ eco:{name:'省钱版', items:[
   {n:'国际机票',s:'ok',a:1654+3057,d:'乐桃 浦东 01:10→羽田 04:40 ¥1,654 + 春秋 新千岁 13:50→浦东 ¥3,057。不含托运'},
   {n:'住宿 4 晚（÷2）',s:'ok',a:(300+1690+1281)/2,d:'藤泽 阿尔蒙特 ¥300 + 河口湖 龟之井（含两餐）¥1,690 + 札幌 KOKO 2 晚 ¥1,281，每间价格'},
   {n:'签证',s:'mix',a:715+200,d:'驻华使馆单次签证费 ¥715 [ok]；代办服务费约 ¥200 [est]'},
@@ -315,13 +334,13 @@ const BUDGET = {
   {n:'餐饮',s:'est',a:y(6000*5),d:'约 6,000 日元/天，河口湖那晚含早晚餐'},
   {n:'保险 · eSIM',s:'est',a:160,d:'旅游险约 ¥100，eSIM 约 ¥60'}
  ]},
- comfort:{name:'舒适', items:[
+ comfort:{name:'舒服版', items:[
   {n:'国际机票',s:'ok',a:3660+3057,d:'东航 虹桥 09:00→羽田 12:30 ¥3,660 + 春秋 ¥3,057。春秋是那天唯一便宜的直飞'},
   {n:'住宿 4 晚（÷2）',s:'ok',a:(565+2719+1642)/2,d:'藤泽 Super Hotel ¥565 + 河口湖 丸荣日式旅馆（含两餐）¥2,719 + 札幌 Mets Premier 2 晚 ¥1,642'},
   {n:'签证',s:'mix',a:715+200,d:'驻华使馆单次签证费 ¥715 [ok]；代办服务费约 ¥200 [est]'},
   {n:'日本国内机票',s:'ok',a:619,d:'AIRDO 羽田 18:50→新千岁，和巴士同在第 2 航站楼'},
-  {n:'当地交通',s:'mix',a:y(840+800+2500+1500+620+3300+2460+1600+480+1000+5000),d:'同经济档，另加雪天打车约 5,000 日元 [est]'},
-  {n:'门票',s:'ok',a:y(400+300+500+800+2000),d:'同经济档'},
+  {n:'当地交通',s:'mix',a:y(840+800+2500+1500+620+3300+2460+1600+480+1000+5000),d:'同省钱版，另加雪天打车约 5,000 日元 [est]'},
+  {n:'门票',s:'ok',a:y(400+300+500+800+2000),d:'同省钱版'},
   {n:'餐饮',s:'est',a:y(11000*5),d:'约 11,000 日元/天，含帝王蟹、烤肉升级'},
   {n:'保险 · eSIM',s:'est',a:160,d:'旅游险约 ¥100，eSIM 约 ¥60'}
  ]}
@@ -329,20 +348,22 @@ const BUDGET = {
 const perPerson = t => BUDGET[t].items.reduce((s,i)=>s+i.a,0);
 
 const FLIGHTS = [
- {leg:'1/29 周五 · 上海 → 羽田', rows:[
-  ['乐桃 PVG 01:10–04:40','红眼直飞，经济档','¥1,654',1],
-  ['东航 SHA 09:00–12:30','虹桥出发，舒适档','¥3,660',1],
-  ['日航 PVG 10:00–13:50','','¥3,187',0],
-  ['全日空 PVG 08:35–12:20','','¥4,933',0]]},
- {leg:'1/31 周日 · 羽田 → 新千岁', rows:[
-  ['天马 18:40–20:15','第 1 航站楼，经济档','¥540',1],
-  ['AIRDO 18:50–20:20','第 2 航站楼，舒适档','¥619',1],
-  ['日航 19:55–21:30','','¥612',0],
-  ['AIRDO 21:00–22:35','最便宜但到得晚','¥449',0]]},
- {leg:'2/2 周二 · 新千岁 → 浦东', rows:[
-  ['春秋 13:50–17:00','唯一便宜的直飞','¥3,057',1],
-  ['大韩 14:15–20:25','经首尔转机','¥4,200',0],
-  ['东航/日航 13:30–17:20','直飞','¥14,988',0]]}
+ {leg:'第 1 天 · 1 月 29 日（周五）', route:'上海 → 东京', options:[
+   {tag:'省钱版坐这班', air:'乐桃航空', kind:'日本廉价航空', dep:'浦东机场　凌晨 01:10 起飞', arr:'东京羽田机场　凌晨 04:40 到', price:'¥1,654',
+    note:'1 月 28 日晚上就要去浦东机场，在飞机上过夜。最便宜，而且第一天能玩一整天。托运行李要另外付钱。'},
+   {tag:'舒服版坐这班', air:'东方航空', kind:'普通航空公司', dep:'虹桥机场　上午 09:00 起飞', arr:'东京羽田机场　中午 12:30 到', price:'¥3,660',
+    note:'白天正常出发，不用熬夜，票价含托运行李。到镰仓已经是下午，第一天能玩的地方少一些。'}],
+  others:[['日本航空　浦东 10:00 起飞，13:50 到','¥3,187'],['全日空　浦东 08:35 起飞，12:20 到','¥4,933']]},
+ {leg:'第 3 天 · 1 月 31 日（周日）', route:'东京 → 札幌（日本国内）', options:[
+   {tag:'省钱版坐这班', air:'天马航空', kind:'日本廉价航空', dep:'羽田机场 1 号楼　晚上 18:40 起飞', arr:'札幌新千岁机场　晚上 20:15 到', price:'¥540',
+    note:'从河口湖坐来的巴士停在羽田 2 号楼，要坐机场免费接驳车换到 1 号楼，约 10 分钟。托运行李另外付钱。'},
+   {tag:'舒服版坐这班', air:'AIRDO（北海道航空）', kind:'和全日空合作', dep:'羽田机场 2 号楼　晚上 18:50 起飞', arr:'札幌新千岁机场　晚上 20:20 到', price:'¥619',
+    note:'和巴士下车是同一栋楼，不用换楼，最省事。'}],
+  others:[['日本航空　19:55 起飞，21:30 到（在 1 号楼）','¥612'],['AIRDO　21:00 起飞，22:35 到。最便宜，但到札幌市区接近半夜','¥449']]},
+ {leg:'第 5 天 · 2 月 2 日（周二）', route:'札幌 → 上海', options:[
+   {tag:'两个版本都坐这班', air:'春秋航空', kind:'中国廉价航空', dep:'札幌新千岁机场　下午 13:50 起飞', arr:'上海浦东机场　下午 17:00 到', price:'¥3,057',
+    note:'这天札幌直飞上海，便宜的只有这一班，所以最后一天只有上午能玩。托运行李另外付钱。'}],
+  others:[['大韩航空　14:15 起飞，在首尔转机，20:25 到浦东','¥4,200'],['东航/日航直飞　13:30 起飞，17:20 到','¥14,988']]}
 ];
 
 const CHECKS = [
@@ -385,8 +406,8 @@ function home(){
     <p>羽田进、新千岁出。D1 镰仓和江之岛，D2 河口湖赶上周六冬花火，D3 从河口湖直接坐巴士去羽田飞札幌，D4 小樽，D5 中午回上海。</p>
   </section>
   <div class="kpis">
-    <div class="kpi"><div class="k">人均 · 经济</div><div class="n">${fmt(e)}</div><div class="s">2 人 ${fmt(e*2)}</div></div>
-    <div class="kpi"><div class="k">人均 · 舒适</div><div class="n">${fmt(c)}</div><div class="s">2 人 ${fmt(c*2)}</div></div>
+    <div class="kpi"><div class="k">人均 · 省钱版</div><div class="n">${fmt(e)}</div><div class="s">2 人 ${fmt(e*2)}</div></div>
+    <div class="kpi"><div class="k">人均 · 舒服版</div><div class="n">${fmt(c)}</div><div class="s">2 人 ${fmt(c*2)}</div></div>
     <div class="kpi"><div class="k">汇率</div><div class="n">23.94</div><div class="s">日元 / 1 元 · 11-30</div></div>
     <div class="kpi"><div class="k">气温</div><div class="n">-8~9°C</div><div class="s">札幌最冷，带防滑鞋</div></div>
   </div>
@@ -440,8 +461,9 @@ function budgetView(){
   return `
   <header class="dayhead"><div class="eyebrow">Budget · 2 人 · 人民币</div><h2>预算</h2></header>
   <div><span class="seg" id="seg">
-    <button type="button" id="t-eco" data-t="eco" aria-pressed="${tier==='eco'}">经济</button>
-    <button type="button" id="t-comfort" data-t="comfort" aria-pressed="${tier==='comfort'}">舒适</button></span></div>
+    <button type="button" id="t-eco" data-t="eco" aria-pressed="${tier==='eco'}">省钱版</button>
+    <button type="button" id="t-comfort" data-t="comfort" aria-pressed="${tier==='comfort'}">舒服版</button></span></div>
+  <p class="legend-line"><b>省钱版</b>：半夜的廉价航班、商务酒店、河口湖住普通温泉酒店。<b>舒服版</b>：白天的航班、口碑更好的酒店和温泉旅馆、吃得好一些。两个版本走的路线一样。</p>
   <div class="panel">
     <div class="total"><span class="big">${fmt(pp*2)}</span><span class="sub">2 人合计 · 人均 ${fmt(pp)} · 不含购物和廉航托运</span></div>
   </div>
@@ -450,9 +472,33 @@ function budgetView(){
       <span class="bar"><i style="width:${(i.a/max*100).toFixed(1)}%"></i></span>
       <span class="d">${tagify(i.d)}</span></div>`).join('')}
   </div>
-  <div class="sec-title">机票明细 · Google Flights · 单程每人 <span class="v ok">已查</span></div>
-  <div class="fl">${FLIGHTS.map(f=>`<div class="panel"><div class="leg">${f.leg}</div><ul>${f.rows.map(r=>`<li class="${r[3]?'pick':''}"><span>${r[0]}${r[1]?`<small>${r[1]}</small>`:''}</span><span class="mono">${r[2]}</span></li>`).join('')}</ul></div>`).join('')}</div>
-  <p class="legend-line">粗体是预算采用的航班。2026 年 7 月起日本出境税涨到每人 3,000 日元，一般已含在机票税费里，下单时核对。</p>`;
+  <div class="sec-title">机票怎么选（每人单程价格）</div>
+  <div class="panel plain">
+    <p>价格是 2026 年 11 月 30 日在 Google 机票上查的，订票时会有变化。</p>
+    <ul>
+      <li>表里的时间都是<b>当地时间</b>。日本比中国快 1 小时。</li>
+      <li><b>廉价航空</b>：票便宜，但托运行李、选座位要另外付钱，大概每件行李 ¥200–400。</li>
+      <li>东京有两个机场，这次用的是离市区近的<b>羽田机场</b>；札幌的机场叫<b>新千岁机场</b>，坐火车 37 分钟到市区。</li>
+    </ul>
+  </div>
+  ${FLIGHTS.map(f=>`
+  <div class="flt">
+    <div class="flt-head"><b>${f.leg}</b><span>${f.route}</span></div>
+    ${f.options.map(o=>`
+    <div class="flt-opt">
+      <div class="flt-tag">${o.tag}</div>
+      <div class="flt-main">
+        <div class="flt-air">${o.air}<small>${o.kind}</small></div>
+        <div class="flt-price mono">${o.price}<small>每人</small></div>
+      </div>
+      <div class="flt-times"><span>🛫 ${o.dep}</span><span>🛬 ${o.arr}</span></div>
+      <p class="flt-note">${o.note}</p>
+    </div>`).join('')}
+    <details class="flt-more"><summary>同一天的其他航班</summary>
+      <ul>${f.others.map(r=>`<li><span>${r[0]}</span><span class="mono">${r[1]}</span></li>`).join('')}</ul>
+    </details>
+  </div>`).join('')}
+  <p class="legend-line">离开日本时每人要交 3,000 日元（约 125 元）出境税，一般已经算在机票价格里，付款前看一眼明细。</p>`;
 }
 
 function todoView(){
