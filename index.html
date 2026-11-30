@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>富士湘南北海道冬旅</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* Layout: app shell — map pane (left on desktop, sticky top on phone) + tabbed day ledger. Ink-blue on snow, vermilion only for "must" and totals. */
+:root{
+  --bg:#EEF2F6; --paper:#FFFFFF; --ink:#1B2945; --muted:#5B6980; --faint:#8D99AD; --line:#D7DEE8; --tint:#E6ECF3;
+  --vermilion:#C4432C; --shonan:#2B7A6A; --fuji:#3B6CA3; --fly:#6B5BA8; --otaru:#2E7F93; --home:#B0702A;
+  --ok:#2C7A4C; --okbg:#E1F0E6; --est:#94650F; --estbg:#F5ECD8;
+  --f-display:"Noto Serif SC","Songti SC",serif;
+  --f-body:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --map-h:36vh;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0D131E;--paper:#151D2B;--ink:#E3E9F1;--muted:#9BA8BC;--faint:#6F7C91;--line:#263248;--tint:#1B2536;
+  --vermilion:#E5694F;--shonan:#5DB8A5;--fuji:#7DA7D8;--fly:#A99AE0;--otaru:#62B9CC;--home:#E0A45E;
+  --ok:#79CB97;--okbg:#16301F;--est:#E1B55E;--estbg:#33280F;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D131E;--paper:#151D2B;--ink:#E3E9F1;--muted:#9BA8BC;--faint:#6F7C91;--line:#263248;--tint:#1B2536;
+  --vermilion:#E5694F;--shonan:#5DB8A5;--fuji:#7DA7D8;--fly:#A99AE0;--otaru:#62B9CC;--home:#E0A45E;
+  --ok:#79CB97;--okbg:#16301F;--est:#E1B55E;--estbg:#33280F;color-scheme:dark}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.65}
+h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.25;text-wrap:balance}
+a{color:var(--fuji)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--vermilion);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+
+/* shell */
+.shell{display:flex;flex-direction:column;min-height:100vh}
+.map-pane{position:sticky;top:0;z-index:20;height:var(--map-h);min-height:220px;background:var(--tint)}
+#map{position:absolute;inset:0}
+.map-label{position:absolute;left:12px;top:12px;z-index:500;background:var(--paper);color:var(--ink);border:1px solid var(--line);
+  padding:4px 10px;border-radius:8px;font-size:12px;font-weight:500;box-shadow:0 2px 8px rgb(0 0 0 / .12)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.tabs{position:sticky;top:max(var(--map-h),220px);z-index:19;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;
+  background:var(--paper);border-bottom:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px))}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex-shrink:0;border:0;background:transparent;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.tab .sw{width:8px;height:8px;border-radius:2px;background:var(--c,var(--faint))}
+.tab.on{background:var(--ink);color:var(--paper)}
+.scroll{flex:1;min-height:0}
+.content{max-width:760px;margin:0 auto;padding-block:20px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:18px}
+@media (min-width:980px){
+  .shell{flex-direction:row;height:100vh;overflow:hidden}
+  .map-pane{position:relative;width:44%;height:100vh}
+  .main{width:56%;height:100vh}
+  .tabs{position:relative;top:auto}
+  .scroll{overflow-y:auto}
+}
+
+/* shared atoms */
+.v{display:inline-block;font-size:11px;line-height:1.55;padding:0 6px;border-radius:4px;font-weight:500;white-space:nowrap;vertical-align:1px;font-family:var(--f-body)}
+.v.ok{color:var(--ok);background:var(--okbg)} .v.est{color:var(--est);background:var(--estbg)}
+.prio{font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.prio.must{color:var(--vermilion)} .prio.cut{color:var(--est)} .prio.alt{color:var(--muted)}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px}
+.sec-title{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.06em;margin-top:6px}
+
+/* overview */
+.hero{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.hero h1{font-size:clamp(28px,5.4vw,40px);font-weight:900}
+.hero h1 em{font-style:normal;color:var(--vermilion)}
+.hero p{margin:0;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.kpi .k{font-size:12px;color:var(--muted)}
+.kpi .n{font-family:var(--f-mono);font-size:19px;font-weight:500;margin-top:2px}
+.kpi .s{font-size:11.5px;color:var(--faint)}
+@media (max-width:620px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.legend-line{font-size:13px;color:var(--muted)}
+.daylist{display:flex;flex-direction:column;gap:8px}
+.dayrow{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;text-align:left;width:100%;cursor:pointer;
+  background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.dayrow:hover{border-color:var(--c)}
+.dayrow .d{font-family:var(--f-mono);font-size:13px;color:#fff;background:var(--c);border-radius:8px;text-align:center;padding:6px 0;line-height:1.2}
+.dayrow .d small{display:block;font-size:10.5px;opacity:.9}
+.dayrow .t{font-weight:700;font-size:15px}
+.dayrow .m{font-size:12.5px;color:var(--muted)}
+.dayrow .arr{color:var(--faint);font-size:18px}
+.fixes{margin:0;padding-left:18px;font-size:13.5px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.fixes b{color:var(--ink)}
+
+/* day */
+.dayhead{display:flex;flex-direction:column;gap:6px}
+.dayhead .eyebrow{color:var(--c)}
+.dayhead h2{font-size:24px;font-weight:900}
+.route{border-left:3px solid var(--c);background:var(--paper);border-radius:0 10px 10px 0;padding:10px 14px;font-size:13.5px;color:var(--muted)}
+.route b{color:var(--ink)}
+.timeline{display:flex;flex-direction:column;gap:10px;position:relative;padding-left:22px}
+.timeline::before{content:"";position:absolute;left:6px;top:14px;bottom:14px;width:2px;background:var(--line)}
+.stop{position:relative}
+.stop::before{content:"";position:absolute;left:-21px;top:17px;width:12px;height:12px;border-radius:50%;background:var(--paper);border:3px solid var(--k)}
+.stop[data-k="spot"]{--k:var(--fuji)} .stop[data-k="food"]{--k:var(--vermilion)} .stop[data-k="hotel"]{--k:var(--home)} .stop[data-k="move"]{--k:var(--shonan)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+.card:hover{border-color:var(--c)}
+.card.active{border-color:var(--c);box-shadow:0 0 0 1px var(--c)}
+.card .top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.card .time{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+.card h3{font-family:var(--f-body);font-size:16px;font-weight:700;margin-top:4px}
+.card .desc{font-size:13.5px;color:var(--muted);margin-top:2px}
+.price{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.price span.p{font-size:12.5px;background:var(--tint);border-radius:6px;padding:2px 8px}
+.more{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
+.more ul{margin:0;padding-left:18px}
+.card[aria-expanded="false"] .more{display:none}
+.acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:5px 11px;font-size:12.5px;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+
+/* budget */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper)}
+.seg button{border:0;background:transparent;color:var(--muted);padding:6px 14px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.total{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.total .big{font-family:var(--f-mono);font-size:clamp(30px,6vw,40px);color:var(--vermilion)}
+.total .sub{color:var(--muted);font-size:14px}
+.brow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.brow:first-child{border-top:0}
+.brow .n{font-weight:700}
+.brow .a{font-family:var(--f-mono);text-align:right}
+.brow .d{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
+.brow .bar{grid-column:1/-1;height:5px;border-radius:3px;background:var(--tint);overflow:hidden}
+.brow .bar i{display:block;height:100%;background:var(--fuji)}
+.fl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:620px){.fl{grid-template-columns:1fr}}
+.fl .panel{padding:12px 14px;min-width:0}
+.fl .leg{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-bottom:4px}
+.fl li{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:13px;padding:4px 0;border-top:1px dashed var(--line)}
+.fl ul{list-style:none;margin:0;padding:0}
+.fl li.pick{font-weight:700}
+.fl li small{display:block;font-weight:400;color:var(--muted)}
+.fl li .mono{white-space:nowrap}
+
+/* checklist */
+.chk{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
+.chk:first-child{border-top:0}
+.chk input{margin-top:4px;width:16px;height:16px;accent-color:var(--vermilion)}
+.chk.done span{text-decoration:line-through;color:var(--faint)}
+.chk small{display:block;color:var(--muted);font-size:12.5px}
+.src{margin:0;padding-left:18px;font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.src li{overflow-wrap:anywhere}
+
+/* nav sheet */
+.sheet{position:fixed;inset:0;z-index:1000;background:rgb(10 15 25 / .45);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none!important}
+.sheet-box{width:100%;max-width:420px;padding:0 10px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+.sheet-grp{background:var(--paper);border-radius:14px;overflow:hidden}
+.sheet-grp .ttl{padding:12px;text-align:center;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
+.sheet-grp a,.sheet-grp button{display:block;width:100%;text-align:center;padding:14px;font-size:16px;border:0;background:transparent;color:var(--fuji);text-decoration:none;cursor:pointer}
+.sheet-grp a+a{border-top:1px solid var(--line)}
+.leaflet-container{background:var(--tint);font-family:var(--f-body)}
+.leaflet-popup-content{font-size:13px;line-height:1.5}
+.tiles-dark{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+.pin{width:26px;height:26px;border-radius:50%;background:var(--pc);border:2.5px solid #fff;color:#fff;font:700 12px/21px var(--f-mono);text-align:center;box-shadow:0 2px 8px rgb(0 0 0 / .3)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="map-pane"><div class="map-label" id="mapLabel">全程 · 湘南 → 富士 → 札幌 · 小樽</div><div id="map"></div></div>
+  <div class="main">
+    <nav class="tabs" id="tabs" aria-label="行程分页"></nav>
+    <div class="scroll" id="scroll"><main class="content" id="content"></main></div>
+  </div>
+</div>
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-box">
+    <div class="sheet-grp" id="sheetLinks"></div>
+    <div class="sheet-grp"><button type="button" id="sheetClose">取消</button></div>
+  </div>
+</div>
+
+<script>
+/* ============ 数据（价格查询日 2026-11-30） ============
+   价格文本里的 [ok] = 已查，[est] = 估算 */
+const RATE = 23.94; // 1 人民币 = 23.94 日元（Google，2026-11-30）
+
+const DAYS = [
+ {id:1, tab:'D1 湘南', date:'1/29', wd:'周五', color:'--shonan',
+  title:'落地羽田 → 镰仓海边 → 七里滨日落 → 江之岛灯光',
+  route:'<b>经济：</b>乐桃 01:10 浦东起飞，<b>04:40</b> 到羽田，整天都在湘南。<b>舒适：</b>东航 09:00 虹桥起飞，<b>12:30</b> 到羽田，下午才到镰仓，长谷寺和大佛可以砍掉。羽田 → 藤泽 京急+JR ¥840 [ok]，约 55 分钟。',
+  stops:[
+   {k:'move',p:'must',time:'04:40 / 12:30',name:'东京羽田机场 到达',lat:35.5494,lng:139.7798,q:'Haneda Airport',
+    desc:'入境后乘京急到横滨换 JR 东海道线到藤泽。',price:['羽田→藤泽 ¥840 [ok]'],
+    more:['iPhone 钱包里开 Suica，机场就能充值。','经济档凌晨到达，可以先在机场吃早饭、等电车首班。']},
+   {k:'hotel',p:'must',time:'寄存行李',name:'藤泽站周边酒店',lat:35.3388,lng:139.4875,q:'Fujisawa Station',
+    desc:'选北口步行 5 分钟内，第二天 07:45 从北口 6 号站台坐直达巴士去河口湖。',
+    price:['经济：湘南藤泽阿尔蒙特 ¥300/间 [ok]','舒适：Super Hotel 藤泽站南口 ¥565/间 [ok]'],
+    more:['价格来自 Booking.com，1/29 入住、2 位成人 1 间。','东横 INN 藤泽站北口 ¥387/间 [ok] 离巴士站最近，也可以考虑。']},
+   {k:'spot',p:'cut',time:'09:30–12:00',name:'长谷寺 · 镰仓大佛（高德院）',lat:35.3150,lng:139.5340,q:'Hasedera Kamakura',
+    desc:'经济档时间充裕就去；舒适档下午才到，赶不上就砍。',price:['长谷寺 ¥400 [ok]','大佛 ¥300 [ok]'],
+    more:['长谷寺 8:00 开始接待，16:30 停止入场。','两处步行约 10 分钟，江之电长谷站下车。']},
+   {k:'food',p:'alt',time:'12:00',name:'午餐：吻仔鱼盖饭（しらす丼）',lat:35.3190,lng:139.5500,q:'Komachi dori Kamakura',
+    desc:'镰仓站小町通一带最多。',price:['约 ¥1,500–2,000 [est]']},
+   {k:'spot',p:'must',time:'15:30',name:'镰仓高校前站道口',lat:35.3067,lng:139.5005,q:'Kamakurakokomae Station',
+    desc:'《灌篮高手》片头那个道口。拍完沿海边走到七里滨。',price:['江之电一日券 ¥800 [ok]'],
+    more:['一日券「のりおりくん」在藤泽站江之电售票机买。','有保安维持秩序，不要站到马路中间拍照。']},
+   {k:'spot',p:'must',time:'16:20–17:15',name:'七里滨 · 看日落和富士山剪影',lat:35.3064,lng:139.5105,q:'Shichirigahama Beach',
+    desc:'1 月底日落约 17:05。晴天能同时看到江之岛和富士山。今天唯一的必做项。',price:['免费']},
+   {k:'spot',p:'alt',time:'17:30–20:00',name:'江之岛「湘南的宝石」灯光',lat:35.2998,lng:139.4785,q:'Enoshima Sea Candle',
+    desc:'2026/12/1–2027/2/28 举办。周五是平日，亮灯到 20:00 [ok]。1 月中旬以后改为 17:30 点灯 [est]。',
+    price:['夜间塞缪尔·科金苑 ¥500 [ok]','灯塔 ¥800 [ok]'],
+    more:['点灯开始时间官方发过更正，出发前再看一次 enoshima-seacandle.com。','累了可以直接回藤泽吃饭，第二天要早起。']}
+  ]},
+ {id:2, tab:'D2 富士', date:'1/30', wd:'周六', color:'--fuji',
+  title:'藤泽直达河口湖 → 环湖看富士 → 20:00 冬花火',
+  route:'<b>藤泽站北口 6 号站台 07:45</b> 直达河口湖站，¥2,500 [ok]，约 2.5 小时。到站买<b>周游巴士 1 日券 ¥1,500</b> [ok]。晚上 20:00–20:20 在大池公园看<b>河口湖冬花火</b> [ok]。',
+  stops:[
+   {k:'move',p:'must',time:'07:45',name:'藤泽站北口 6 号站台 · 直达巴士',lat:35.3396,lng:139.4872,q:'Fujisawa Station North Exit',
+    desc:'每天只有这一班直达，需要提前在网上订座。',price:['¥2,500 [ok]'],
+    more:['发车时间是 2026/4/16 改版后的时刻表 [ok]。','没订到就坐 JR 到新宿，再换新宿→河口湖巴士（¥2,200 [ok]）。'],
+    link:['富士急高速巴士 藤泽线','https://bus.fujikyu.co.jp/highway/fujisan/kanagawa-west']},
+   {k:'move',p:'must',time:'≈10:20',name:'河口湖站 · 买周游巴士 1 日券',lat:35.4982,lng:138.7688,q:'Kawaguchiko Station',
+    desc:'红线、绿线、蓝线周游巴士一天随便坐。',price:['1 日券 ¥1,500 [ok]','2 日券 ¥2,000 [ok]'],
+    more:['第三天上午改坐富士急电车去下吉田，所以买 1 日券就够。']},
+   {k:'food',p:'must',time:'11:00',name:'午餐：不动 馎饦锅（ほうとう）',lat:35.4986,lng:138.7680,q:'Hoto Fudo Kawaguchiko Ekimae',
+    desc:'河口湖站前店，出站就到。山梨的南瓜味噌乱炖宽面。',price:['不动ほうとう ¥1,380 [ok]'],
+    more:['营业 11:00–19:00。','据点评网站，信用卡不可用，备好现金。']},
+   {k:'spot',p:'must',time:'13:00',name:'大石公园',lat:35.5228,lng:138.7455,q:'Oishi Park Kawaguchiko',
+    desc:'北岸正对富士山，最经典的湖景机位。周游巴士红线终点。',price:['免费']},
+   {k:'hotel',p:'must',time:'16:00',name:'河口湖温泉旅馆（周六 + 花火，最先订）',lat:35.5150,lng:138.7660,q:'Kawaguchiko Onsen',
+    desc:'1/30 是周六又放花火，比周五贵，好房间剩得不多。',
+    price:['经济：龟之井酒店 富士 含早晚餐 ¥1,690/间 [ok]','舒适：丸荣日式旅馆 含早晚餐 ¥2,719/间 [ok]'],
+    more:['备选：水之家酒店「富士山景/湖景双人间带阳台」¥2,214/间 [ok]，不含餐。','上周查周五时还有的湖南庄、河口湖湖畔日式旅馆，周六都没出现在搜索结果里。','订之前问一下房间能不能看到花火。']},
+   {k:'spot',p:'must',time:'20:00–20:20',name:'河口湖冬花火（大池公园）',lat:35.5040,lng:138.7630,q:'Oike Park Kawaguchiko',
+    desc:'2027 年 1/23–2/23 每个周六、周日放，1/30 在其中 [ok]。',price:['免费'],
+    more:['湖边晚上零下好几度，暖宝宝、手套、帽子都带上。']}
+  ]},
+ {id:3, tab:'D3 飞札幌', date:'1/31', wd:'周日', color:'--fly',
+  title:'清晨逆富士 → 河口湖直达羽田 → 飞札幌',
+  route:'<b>河口湖站 12:00</b> 直达巴士 → <b>羽田第 2 航站楼 14:35</b>，¥3,300 [ok]。机票选 <b>18:40 以后</b>，留出堵车的余量。新千岁 → 札幌 JR ¥1,230 [ok]。',
+  stops:[
+   {k:'spot',p:'must',time:'06:45',name:'产屋崎 · 日出与逆富士',lat:35.5132,lng:138.7705,q:'Ubuyagasaki',
+    desc:'冬天早上风最小，湖面倒影最容易出现。',price:['免费']},
+   {k:'spot',p:'cut',time:'08:30–10:45',name:'新仓山浅间公园 · 忠灵塔',lat:35.5012,lng:138.8014,q:'Arakurayama Sengen Park',
+    desc:'富士急电车到下吉田站，爬 398 级台阶。台阶结冰或起晚了就砍掉。',price:['电车 ¥310×2 [ok]','公园免费'],
+    more:['11:00 前必须回到河口湖站。']},
+   {k:'move',p:'must',time:'12:00 → 14:35',name:'河口湖站 → 羽田机场 直达巴士',lat:35.4982,lng:138.7688,q:'Kawaguchiko Station',
+    desc:'午后发往东京方向，终点羽田第 2 航站楼。周日下午中央道容易堵车。',price:['¥3,300 [ok]'],
+    more:['京急巴士写着「2026/10/1 起执行临时时刻表」，出发前要再核对时刻。','只能网上订座，开放时间以订票网站为准。'],
+    link:['京急巴士 羽田—河口湖线','https://www.keikyu-bus.co.jp/airport/h-kawaguhiko/']},
+   {k:'move',p:'must',time:'18:40 / 18:50',name:'羽田 ✈ 新千岁',lat:42.7752,lng:141.6924,q:'New Chitose Airport',
+    desc:'巴士到第 2 航站楼，AIRDO 和全日空都在第 2 航站楼，不用换楼。',
+    price:['经济：天马 18:40 ¥540 [ok]（第 1 航站楼）','舒适：AIRDO 18:50 ¥619 [ok]'],
+    more:['Google Flights 1/31 单程价格。廉航托运另收费。','21:00 的 AIRDO 只要 ¥449 [ok]，但到札幌会接近半夜。']},
+   {k:'hotel',p:'must',time:'≈21:30',name:'札幌站周边酒店（连住 2 晚）',lat:43.0687,lng:141.3508,q:'Sapporo Station',
+    desc:'新千岁 JR 快速机场线 37 分钟到札幌站。',
+    price:['JR ¥1,230 [ok]','经济：KOKO HOTEL 札幌站前 2 晚 ¥1,281/间 [ok]','舒适：JR East Hotel Mets Premier 2 晚 ¥1,642/间 [ok]']},
+   {k:'food',p:'alt',time:'22:00',name:'夜宵：成吉思汗烤羊肉 / 味噌拉面',lat:43.0555,lng:141.3530,q:'Susukino Sapporo',
+    desc:'薄野一带营业到很晚。',price:['约 ¥2,000–3,500 [est]']}
+  ]},
+ {id:4, tab:'D4 小樽', date:'2/1', wd:'周一', color:'--otaru',
+  title:'小樽雪国一日：市场 → 堺町通 → 运河 → 天狗山夜景',
+  route:'JR 札幌 → 小樽 <b>¥800</b> [ok]，约 40 分钟。晚上从小樽站坐 9 路巴士到天狗山 ¥240 [ok]，缆车往返 <b>¥2,000</b> [ok]。',
+  stops:[
+   {k:'spot',p:'alt',time:'09:30',name:'JR 朝里站（海边雪景小站）',lat:43.1753,lng:141.0575,q:'Asari Station Otaru',
+    desc:'快速列车不停，要坐普通车。出站就是雪和日本海。',price:['车费 [est]，与到小樽差不多'],
+    more:['坐列车右侧，沿途都是海。']},
+   {k:'food',p:'must',time:'11:00',name:'三角市场 海鲜盖饭',lat:43.1972,lng:140.9927,q:'Sankaku Market Otaru',
+    desc:'小樽站旁边。冬季帝王蟹、海胆当季。',price:['约 ¥3,000–4,500 [est]']},
+   {k:'spot',p:'must',time:'13:00',name:'堺町通 · LeTAO · 北一硝子 · 音乐盒堂',lat:43.1912,lng:141.0054,q:'Sakaimachi Street Otaru',
+    desc:'甜品、玻璃和音乐盒一条街逛完。',price:['甜品咖啡 约 ¥1,500 [est]'],
+    more:['路面结冰很滑，便利店有鞋底冰爪卖。']},
+   {k:'spot',p:'must',time:'16:30',name:'小樽运河 · 蓝调时刻',lat:43.1995,lng:141.0017,q:'Otaru Canal',
+    desc:'2 月初日落约 16:45，煤气灯刚亮、天还没黑的半小时最好看。',price:['免费']},
+   {k:'spot',p:'alt',time:'17:45',name:'天狗山缆车夜景',lat:43.1803,lng:140.9747,q:'Otaru Tenguyama Ropeway',
+    desc:'北海道三大夜景之一。大风大雪会停运。',price:['缆车往返 ¥2,000 [ok]','巴士 ¥240×2 [ok]']},
+   {k:'food',p:'alt',time:'20:00',name:'回札幌晚餐：汤咖喱 / 回转寿司',lat:43.0610,lng:141.3540,q:'Sapporo Soup Curry',
+    desc:'JR 回札幌，晚饭在站前或大通解决。',price:['约 ¥2,000–3,000 [est]']}
+  ]},
+ {id:5, tab:'D5 回程', date:'2/2', wd:'周二', color:'--home',
+  title:'札幌半日 → 13:50 春秋回上海',
+  route:'回程只有一班便宜直飞：<b>春秋 13:50 新千岁 → 17:00 浦东</b>，¥3,057 [ok]。10:30 前坐上 JR 去机场。',
+  stops:[
+   {k:'spot',p:'cut',time:'08:00',name:'大通公园 · 札幌电视塔 · 时计台',lat:43.0605,lng:141.3540,q:'Odori Park Sapporo',
+    desc:'都在酒店步行范围。雪祭 2/4 才开幕 [ok]，这天能看到还在做的雪像。',price:['免费']},
+   {k:'move',p:'must',time:'10:30',name:'JR 快速机场线 → 新千岁',lat:43.0687,lng:141.3508,q:'Sapporo Station',
+    desc:'国际航班提前 2.5 小时到机场。',price:['¥1,230 [ok]']},
+   {k:'food',p:'must',time:'11:10',name:'新千岁国内线楼：拉面道场 · 伴手礼',lat:42.7875,lng:141.6813,q:'New Chitose Airport Domestic Terminal',
+    desc:'先在国内线楼吃饭买东西，再走去国际线值机。',price:['约 ¥2,000 [est]'],
+    more:['ROYCE 巧克力工厂、白色恋人、六花亭都在这里。']},
+   {k:'move',p:'must',time:'13:50',name:'春秋航空 新千岁 → 上海浦东',lat:42.7930,lng:141.6720,q:'New Chitose Airport International Terminal',
+    desc:'17:00 到浦东。',price:['¥3,057 [ok]']}
+  ]}
+];
+
+/* 预算：每人，人民币。src: ok / est / mix */
+const y = j => j / RATE;
+const BUDGET = {
+ eco:{name:'经济', items:[
+  {n:'国际机票',s:'ok',a:1654+3057,d:'乐桃 浦东 01:10→羽田 04:40 ¥1,654 + 春秋 新千岁 13:50→浦东 ¥3,057。不含托运'},
+  {n:'住宿 4 晚（÷2）',s:'ok',a:(300+1690+1281)/2,d:'藤泽 阿尔蒙特 ¥300 + 河口湖 龟之井（含两餐）¥1,690 + 札幌 KOKO 2 晚 ¥1,281，每间价格'},
+  {n:'签证',s:'mix',a:715+200,d:'驻华使馆单次签证费 ¥715 [ok]；代办服务费约 ¥200 [est]'},
+  {n:'日本国内机票',s:'ok',a:540,d:'天马 羽田 18:40→新千岁'},
+  {n:'当地交通',s:'mix',a:y(840+800+2500+1500+620+3300+2460+1600+480+1000),d:'已查：羽田→藤泽 840、江之电 800、藤泽→河口湖 2,500、周游 1 日券 1,500、富士急 620、河口湖→羽田 3,300、机场线 2,460、札幌↔小樽 1,600、天狗山巴士 480（日元）。估：札幌市内 1,000'},
+  {n:'门票',s:'ok',a:y(400+300+500+800+2000),d:'长谷寺 400、大佛 300、湘南的宝石 500+800、天狗山缆车 2,000（日元）'},
+  {n:'餐饮',s:'est',a:y(6000*5),d:'约 6,000 日元/天，河口湖那晚含早晚餐'},
+  {n:'保险 · eSIM',s:'est',a:160,d:'旅游险约 ¥100，eSIM 约 ¥60'}
+ ]},
+ comfort:{name:'舒适', items:[
+  {n:'国际机票',s:'ok',a:3660+3057,d:'东航 虹桥 09:00→羽田 12:30 ¥3,660 + 春秋 ¥3,057。春秋是那天唯一便宜的直飞'},
+  {n:'住宿 4 晚（÷2）',s:'ok',a:(565+2719+1642)/2,d:'藤泽 Super Hotel ¥565 + 河口湖 丸荣日式旅馆（含两餐）¥2,719 + 札幌 Mets Premier 2 晚 ¥1,642'},
+  {n:'签证',s:'mix',a:715+200,d:'驻华使馆单次签证费 ¥715 [ok]；代办服务费约 ¥200 [est]'},
+  {n:'日本国内机票',s:'ok',a:619,d:'AIRDO 羽田 18:50→新千岁，和巴士同在第 2 航站楼'},
+  {n:'当地交通',s:'mix',a:y(840+800+2500+1500+620+3300+2460+1600+480+1000+5000),d:'同经济档，另加雪天打车约 5,000 日元 [est]'},
+  {n:'门票',s:'ok',a:y(400+300+500+800+2000),d:'同经济档'},
+  {n:'餐饮',s:'est',a:y(11000*5),d:'约 11,000 日元/天，含帝王蟹、烤肉升级'},
+  {n:'保险 · eSIM',s:'est',a:160,d:'旅游险约 ¥100，eSIM 约 ¥60'}
+ ]}
+};
+const perPerson = t => BUDGET[t].items.reduce((s,i)=>s+i.a,0);
+
+const FLIGHTS = [
+ {leg:'1/29 周五 · 上海 → 羽田', rows:[
+  ['乐桃 PVG 01:10–04:40','红眼直飞，经济档','¥1,654',1],
+  ['东航 SHA 09:00–12:30','虹桥出发，舒适档','¥3,660',1],
+  ['日航 PVG 10:00–13:50','','¥3,187',0],
+  ['全日空 PVG 08:35–12:20','','¥4,933',0]]},
+ {leg:'1/31 周日 · 羽田 → 新千岁', rows:[
+  ['天马 18:40–20:15','第 1 航站楼，经济档','¥540',1],
+  ['AIRDO 18:50–20:20','第 2 航站楼，舒适档','¥619',1],
+  ['日航 19:55–21:30','','¥612',0],
+  ['AIRDO 21:00–22:35','最便宜但到得晚','¥449',0]]},
+ {leg:'2/2 周二 · 新千岁 → 浦东', rows:[
+  ['春秋 13:50–17:00','唯一便宜的直飞','¥3,057',1],
+  ['大韩 14:15–20:25','经首尔转机','¥4,200',0],
+  ['东航/日航 13:30–17:20','直飞','¥14,988',0]]}
+];
+
+const CHECKS = [
+ ['现在','订 1/30（周六）河口湖旅馆','周六加冬花火，好房间剩得少'],
+ ['现在','订国际机票：去程 + 2/2 春秋 13:50','春秋这班是回程唯一便宜的直飞'],
+ ['12 月上旬','办日本单次旅游签证','使馆收费 ¥715/人，留出 3 周'],
+ ['国际段订好后','订 1/31 羽田 → 新千岁','选 18:40 以后的航班'],
+ ['提前 1 个月','订两趟巴士：1/30 藤泽 07:45、1/31 河口湖 12:00','河口湖→羽田线在执行临时时刻表，订票时再核对时间'],
+ ['出发前 3 天','买 eSIM，开通 Suica，查富士山天气','随身包留一套厚衣服']
+];
+
+const FIXES = [
+ ['签证费','我上一版写 ¥627 是错的，驻华使馆公布的单次签证费是 <b>¥715</b>'],
+ ['札幌 → 小樽','参考页写 750 日元，2025 年 4 月调价后是 <b>800 日元</b>'],
+ ['不动 馎饦锅','参考页写 1,320 日元，现在是 <b>1,380 日元</b>'],
+ ['湘南的宝石','参考页写套票 1,550 日元，查到的是夜间入苑 <b>500</b> + 灯塔 <b>800</b> 日元'],
+ ['河口湖 → 羽田巴士','终点是<b>第 2 航站楼</b> 14:35，参考页写的是第 1 航站楼；这条线目前在执行临时时刻表'],
+ ['航班','参考页没定出发城市；这里按<b>上海</b>查了实际航班，回程只有春秋 13:50 一班便宜直飞']
+];
+
+/* ============ 渲染工具 ============ */
+const $ = s => document.querySelector(s);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = n => '¥' + Math.round(n).toLocaleString('zh-CN');
+const tagify = s => s.replace(/\[ok\]/g,'<span class="v ok">已查</span>').replace(/\[est\]/g,'<span class="v est">估</span>');
+const PRIO = {must:'必做',cut:'可砍',alt:'备选'};
+const KIND = {spot:'景点',food:'吃饭',hotel:'住宿',move:'交通'};
+let tier = 'eco', cur = 'home';
+try{ tier = localStorage.getItem('jw-tier') || 'eco'; }catch(e){}
+
+const TABS = [{id:'home',tab:'总览',color:'--faint'}, ...DAYS, {id:'budget',tab:'预算',color:'--vermilion'}, {id:'todo',tab:'待办',color:'--vermilion'}];
+$('#tabs').innerHTML = TABS.map(t=>`<button type="button" class="tab" data-id="${t.id}" style="--c:var(${t.color})"><span class="sw"></span>${t.tab}</button>`).join('');
+
+function home(){
+  const e=perPerson('eco'), c=perPerson('comfort');
+  return `
+  <section class="hero">
+    <div class="eyebrow">2027 · 01.29 — 02.02 · 上海出发 · 2 人 · 5 天 4 晚</div>
+    <h1>湘南看海，<em>富士</em>看花火，<em>小樽</em>踩雪</h1>
+    <p>羽田进、新千岁出。D1 镰仓和江之岛，D2 河口湖赶上周六冬花火，D3 从河口湖直接坐巴士去羽田飞札幌，D4 小樽，D5 中午回上海。</p>
+  </section>
+  <div class="kpis">
+    <div class="kpi"><div class="k">人均 · 经济</div><div class="n">${fmt(e)}</div><div class="s">2 人 ${fmt(e*2)}</div></div>
+    <div class="kpi"><div class="k">人均 · 舒适</div><div class="n">${fmt(c)}</div><div class="s">2 人 ${fmt(c*2)}</div></div>
+    <div class="kpi"><div class="k">汇率</div><div class="n">23.94</div><div class="s">日元 / 1 元 · 11-30</div></div>
+    <div class="kpi"><div class="k">气温</div><div class="n">-8~9°C</div><div class="s">札幌最冷，带防滑鞋</div></div>
+  </div>
+  <p class="legend-line"><span class="v ok">已查</span> 2026-11-30 在 Google Flights、Booking.com、官网或交通查询站看到的价格。<span class="v est">估</span> 没查到、按经验估的。机票酒店是实时价，下单时会变。</p>
+  <div class="sec-title">逐日行程</div>
+  <div class="daylist">${DAYS.map(d=>`
+    <button type="button" class="dayrow" data-go="${d.id}" style="--c:var(${d.color})">
+      <span class="d">${d.date}<small>${d.wd}</small></span>
+      <span><span class="t">${d.tab.split(' ')[1]} · ${d.title}</span><span class="m" style="display:block">${d.stops.length} 个地点 · 必做 ${d.stops.filter(s=>s.p==='must').length}</span></span>
+      <span class="arr">›</span>
+    </button>`).join('')}</div>
+  <div class="sec-title">和参考页对比，核实后改正的数据</div>
+  <div class="panel"><ul class="fixes">${FIXES.map(f=>`<li><b>${f[0]}：</b>${f[1]}</li>`).join('')}</ul></div>
+  <div class="sec-title">日期相关</div>
+  <div class="panel"><ul class="fixes">
+    <li><b>河口湖冬花火</b> 2027/1/23–2/23 每个周末 20:00–20:20，1/30 正好有 <span class="v ok">已查</span></li>
+    <li><b>札幌雪祭</b> 2/4–2/11、<b>小樽雪灯之路</b> 2/6–2/13，这一程都赶不上 <span class="v ok">已查</span></li>
+    <li><b>春节</b>是 2/6，回程在节前，机票越晚越贵</li>
+  </ul></div>`;
+}
+
+function dayView(d){
+  return `
+  <header class="dayhead" style="--c:var(${d.color})">
+    <div class="eyebrow">${d.date} ${d.wd} · ${d.tab}</div>
+    <h2>${d.title}</h2>
+  </header>
+  <div class="route" style="--c:var(${d.color})">${tagify(d.route)}</div>
+  <div class="timeline" style="--c:var(${d.color})">
+  ${d.stops.map((s,i)=>`
+    <div class="stop" data-k="${s.k}">
+      <div class="card" id="c-${d.id}-${i}" data-day="${d.id}" data-i="${i}" role="button" tabindex="0" aria-expanded="false">
+        <div class="top"><span class="time">${s.time}</span><span class="prio ${s.p}">${PRIO[s.p]}</span><span class="time">${KIND[s.k]}</span></div>
+        <h3>${s.name}</h3>
+        <div class="desc">${tagify(s.desc)}</div>
+        <div class="price">${s.price.map(p=>`<span class="p">${tagify(p)}</span>`).join('')}</div>
+        ${s.more?`<div class="more"><ul>${s.more.map(m=>`<li>${tagify(m)}</li>`).join('')}</ul></div>`:''}
+        <div class="acts">
+          <button type="button" class="btn primary" data-nav="${d.id}-${i}">导航</button>
+          ${s.more?`<button type="button" class="btn" data-more>详情</button>`:''}
+          ${s.link?`<a class="btn" href="${s.link[1]}" target="_blank" rel="noopener">${s.link[0]}</a>`:''}
+        </div>
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+
+function budgetView(){
+  const b=BUDGET[tier], pp=perPerson(tier), max=Math.max(...b.items.map(i=>i.a));
+  const badge = s => s==='ok'?'<span class="v ok">已查</span>':s==='est'?'<span class="v est">估</span>':'<span class="v ok">已查</span> <span class="v est">部分估</span>';
+  return `
+  <header class="dayhead"><div class="eyebrow">Budget · 2 人 · 人民币</div><h2>预算</h2></header>
+  <div><span class="seg" id="seg">
+    <button type="button" id="t-eco" data-t="eco" aria-pressed="${tier==='eco'}">经济</button>
+    <button type="button" id="t-comfort" data-t="comfort" aria-pressed="${tier==='comfort'}">舒适</button></span></div>
+  <div class="panel">
+    <div class="total"><span class="big">${fmt(pp*2)}</span><span class="sub">2 人合计 · 人均 ${fmt(pp)} · 不含购物和廉航托运</span></div>
+  </div>
+  <div class="panel">${b.items.map(i=>`
+    <div class="brow"><span class="n">${i.n} ${badge(i.s)}</span><span class="a">${fmt(i.a)}</span>
+      <span class="bar"><i style="width:${(i.a/max*100).toFixed(1)}%"></i></span>
+      <span class="d">${tagify(i.d)}</span></div>`).join('')}
+  </div>
+  <div class="sec-title">机票明细 · Google Flights · 单程每人 <span class="v ok">已查</span></div>
+  <div class="fl">${FLIGHTS.map(f=>`<div class="panel"><div class="leg">${f.leg}</div><ul>${f.rows.map(r=>`<li class="${r[3]?'pick':''}"><span>${r[0]}${r[1]?`<small>${r[1]}</small>`:''}</span><span class="mono">${r[2]}</span></li>`).join('')}</ul></div>`).join('')}</div>
+  <p class="legend-line">粗体是预算采用的航班。2026 年 7 月起日本出境税涨到每人 3,000 日元，一般已含在机票税费里，下单时核对。</p>`;
+}
+
+function todoView(){
+  let done={}; try{done=JSON.parse(localStorage.getItem('jw-todo')||'{}')}catch(e){}
+  return `
+  <header class="dayhead"><div class="eyebrow">To do</div><h2>行前待办</h2></header>
+  <div class="panel">${CHECKS.map((c,i)=>`
+    <label class="chk ${done[i]?'done':''}" for="todo-${i}"><input type="checkbox" id="todo-${i}" data-todo="${i}" ${done[i]?'checked':''}>
+      <span><b>${c[0]}</b> · ${c[1]}<small>${c[2]}</small></span></label>`).join('')}
+  </div>
+  <div class="sec-title">衣物和杂项</div>
+  <div class="panel"><ul class="fixes">
+    <li>北海道白天也在零下：羽绒服、帽子、手套、防滑鞋（或到便利店买鞋底冰爪）</li>
+    <li>富士山区部分巴士和小店只收现金，带些日元零钱</li>
+    <li>乐桃、春秋、天马都要单独买托运额度</li>
+  </ul></div>
+  <div class="sec-title">数据来源（2026-11-30 查询）</div>
+  <div class="panel"><ul class="src">
+    <li>机票：Google Flights 单程搜索（PVG/SHA→HND 1/29、HND→CTS 1/31、CTS→PVG 2/2）</li>
+    <li>酒店：Booking.com（藤泽 1/29、河口湖 1/30、札幌站 1/31–2/2，2 位成人 1 间）</li>
+    <li>汇率：Google 货币换算</li>
+    <li><a href="https://www.cn.emb-japan.go.jp/" target="_blank" rel="noopener">日本驻华大使馆</a>：2026/7/1 起单次签证 715 元</li>
+    <li><a href="https://bus.fujikyu.co.jp/highway/fujisan/kanagawa-west" target="_blank" rel="noopener">富士急 藤泽—河口湖线</a> · <a href="https://www.keikyu-bus.co.jp/airport/h-kawaguhiko/" target="_blank" rel="noopener">京急 羽田—河口湖线</a> · <a href="https://kawaguchiko.net/highwaybus/" target="_blank" rel="noopener">河口湖站巴士一览</a></li>
+    <li><a href="https://bus.fujikyu.co.jp/fujitour/kawaguchiko" target="_blank" rel="noopener">河口湖周游巴士</a> · <a href="https://kawaguchiko.net/" target="_blank" rel="noopener">河口湖冬花火</a></li>
+    <li><a href="https://enoshima-seacandle.com/shonannohoseki" target="_blank" rel="noopener">湘南的宝石 官网</a> · <a href="https://www.hasedera.jp/" target="_blank" rel="noopener">长谷寺</a></li>
+    <li><a href="https://tenguyama.ckk.chuo-bus.co.jp/hours-and-fees" target="_blank" rel="noopener">天狗山缆车</a> · <a href="https://www.snowfes.com/" target="_blank" rel="noopener">札幌雪祭</a> · 驿探/NAVITIME（JR、京急票价）</li>
+    <li><a href="http://www.houtou-fudou.jp/" target="_blank" rel="noopener">不动 馎饦锅</a>（价格来自 2026/11/12 的游记引用官方菜单）</li>
+  </ul></div>`;
+}
+
+/* ============ 地图 ============ */
+const map = L.map('map',{zoomControl:false,attributionControl:true}).setView([39,140],5);
+L.control.zoom({position:'topright'}).addTo(map);
+const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme!=='light';
+L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; 国土地理院',className:dark?'tiles-dark':''}).addTo(map);
+let layer = L.layerGroup().addTo(map), pins = {};
+const icon = (color,label)=>L.divIcon({className:'',html:`<div class="pin" style="--pc:${color}">${label}</div>`,iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-14]});
+
+function drawMap(id){
+  layer.clearLayers(); pins={};
+  if(typeof id==='number'){
+    const d=DAYS.find(x=>x.id===id), col=css(d.color), pts=[];
+    d.stops.forEach((s,i)=>{const m=L.marker([s.lat,s.lng],{icon:icon(col,i+1)}).addTo(layer).bindPopup(`<b>${s.name}</b><br>${s.time}`);
+      m.on('click',()=>highlight(id,i,false)); pins[i]=m; pts.push([s.lat,s.lng]);});
+    // 跨区移动（D3 飞机段）不连线，避免一条线横跨日本
+    const seg = id===3 ? pts.slice(0,3) : pts;
+    if(seg.length>1) L.polyline(seg,{color:col,weight:3,opacity:.6,dashArray:'6 6'}).addTo(layer);
+    map.fitBounds(id===3?pts.slice(0,3).concat([pts[pts.length-2]]):pts,{padding:[36,36],maxZoom:13});
+    $('#mapLabel').textContent=`${d.date} ${d.wd} · ${d.tab}`;
+  } else {
+    const all=[];
+    DAYS.forEach(d=>{const col=css(d.color); d.stops.forEach(s=>{all.push([s.lat,s.lng]);
+      L.circleMarker([s.lat,s.lng],{radius:5,color:'#fff',weight:1.5,fillColor:col,fillOpacity:1}).addTo(layer).bindPopup(`<b>${s.name}</b><br>${d.tab}`);});});
+    const spine=[[35.5494,139.7798],[35.3388,139.4875],[35.4982,138.7688],[35.5494,139.7798],[42.7752,141.6924],[43.0687,141.3508],[43.1972,140.9927]];
+    L.polyline(spine,{color:css('--ink'),weight:1.5,opacity:.45,dashArray:'4 6'}).addTo(layer);
+    map.fitBounds(all,{padding:[30,30]});
+    $('#mapLabel').textContent='全程 · 湘南 → 富士 → 札幌 · 小樽';
+  }
+  setTimeout(()=>map.invalidateSize(),50);
+}
+
+function highlight(day,i,fly){
+  document.querySelectorAll('.card.active').forEach(c=>c.classList.remove('active'));
+  const c=document.getElementById(`c-${day}-${i}`); if(c){c.classList.add('active'); if(!fly) c.scrollIntoView({behavior:'smooth',block:'center'});}
+  const m=pins[i]; if(m&&fly){map.flyTo(m.getLatLng(),Math.max(map.getZoom(),13),{duration:.6}); m.openPopup();}
+}
+
+/* ============ 路由 ============ */
+function go(id){
+  cur=id;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.id==String(id)));
+  const el=$('#content');
+  el.innerHTML = id==='home'?home(): id==='budget'?budgetView(): id==='todo'?todoView(): dayView(DAYS.find(d=>d.id===id));
+  drawMap(typeof id==='number'?id:'all');
+  $('#scroll').scrollTo?.(0,0); window.scrollTo(0,0);
+  document.querySelector(`.tab[data-id="${id}"]`)?.scrollIntoView({inline:'center',block:'nearest'});
+  try{ history.replaceState(null,'','#'+(typeof id==='number'?'d'+id:id)); }catch(e){}
+}
+$('#tabs').addEventListener('click',e=>{const t=e.target.closest('.tab'); if(t){const v=t.dataset.id; go(isNaN(v)?v:+v);}});
+
+$('#content').addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]'); if(g){go(+g.dataset.go);return;}
+  const nav=e.target.closest('[data-nav]'); if(nav){const [d,i]=nav.dataset.nav.split('-').map(Number); openSheet(DAYS.find(x=>x.id===d).stops[i]); return;}
+  const t=e.target.closest('#seg button'); if(t){tier=t.dataset.t; try{localStorage.setItem('jw-tier',tier)}catch(_){} go('budget'); return;}
+  if(e.target.closest('a,input,label')) return;
+  const card=e.target.closest('.card'); if(card){
+    if(e.target.closest('[data-more]')||card.querySelector('.more')) card.setAttribute('aria-expanded',card.getAttribute('aria-expanded')==='true'?'false':'true');
+    highlight(+card.dataset.day,+card.dataset.i,true);
+  }
+});
+$('#content').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('card')){e.preventDefault();e.target.click();}});
+$('#content').addEventListener('change',e=>{const i=e.target.dataset.todo; if(i===undefined)return;
+  let done={}; try{done=JSON.parse(localStorage.getItem('jw-todo')||'{}')}catch(_){}
+  done[i]=e.target.checked; e.target.closest('.chk').classList.toggle('done',e.target.checked);
+  try{localStorage.setItem('jw-todo',JSON.stringify(done))}catch(_){}});
+
+function openSheet(s){
+  const n=encodeURIComponent(s.name), q=encodeURIComponent(s.q||s.name);
+  $('#sheetLinks').innerHTML=`<div class="ttl">${s.name}</div>
+    <a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Google 地图</a>
+    <a href="https://maps.apple.com/?q=${n}&ll=${s.lat},${s.lng}" target="_blank" rel="noopener">Apple 地图</a>
+    <a href="https://uri.amap.com/marker?position=${s.lng},${s.lat}&name=${n}&coordinate=wgs84&callnative=1" target="_blank" rel="noopener">高德地图</a>`;
+  $('#sheet').hidden=false;
+}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.id==='sheetClose'||e.target.closest('#sheetLinks a'))$('#sheet').hidden=true;});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').hidden=true;});
+
+const h=location.hash.slice(1);
+go(/^d[1-5]$/.test(h)?+h.slice(1):['budget','todo'].includes(h)?h:'home');
+</script>
+</body>
+</html>
